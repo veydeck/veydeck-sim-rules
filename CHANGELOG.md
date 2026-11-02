@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-11-02
+
 ### Changed
 
 - 对齐协议仿真套件的服务身份配置：修正 SMTP/FTP 欢迎语和 Telnet 换行，补齐 Redis、LDAP 与 DNS 的显式身份字段。
