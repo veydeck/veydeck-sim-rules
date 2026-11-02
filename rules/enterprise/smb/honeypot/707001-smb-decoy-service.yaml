@@ -11,10 +11,9 @@ references:
   - "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/"
 tags: ["smb", "enterprise", "honeypot"]
 ruleVersion: "0.1.0-alpha.1"
-descriptionZh: "响应 SMB2 协商探测并记录横向移动扫描，不开放真实共享。"
-descriptionEn: "Responds to SMB2 negotiation probes and records lateral scans without exposing real shares."
+descriptionZh: "响应 SMB 2.0.2/2.1 协商与 NTLM challenge 探测，返回配置的服务器名和域名；不开放真实共享或认证会话。"
+descriptionEn: "Responds to SMB 2.0.2/2.1 negotiation and NTLM challenge probes with the configured server and domain names, without exposing shares or authenticated sessions."
 protocol: "smb"
 configYaml:
   server_name: "FILESRV01"
   domain: "LAB"
-  shares: ["Public", "Archive"]

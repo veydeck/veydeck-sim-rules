@@ -15,10 +15,11 @@ tags:
   - "config-set"
   - "persistence-abuse"
 ruleVersion: "0.1.0-alpha.1"
-descriptionZh: "仿真针对 Redis CONFIG SET、SAVE 和持久化路径写入的攻击探测，标记尝试写入计划任务、SSH key 或 WebShell 的危险行为。"
-descriptionEn: "Simulates Redis CONFIG SET, SAVE, and persistence path write probes, marking attempts to write cron jobs, SSH keys, or web shells as high-risk behavior."
+descriptionZh: "记录针对 Redis CONFIG SET、SAVE、BGSAVE 和敏感键写入的探测；使用引擎原生响应拒绝配置变更与持久化，不执行文件写入。"
+descriptionEn: "Records Redis CONFIG SET, SAVE, BGSAVE, and sensitive-key write probes; native engine responses reject configuration changes and persistence without writing files."
 protocol: "redis"
 configYaml:
+  server_version: "6.2.14"
   require_auth: false
   server_info:
     role: "master"
@@ -26,25 +27,3 @@ configYaml:
     dbfilename: "dump.rdb"
   keys:
     probe:config: "readonly"
-  command_responses:
-    - command: "CONFIG"
-      args_contains:
-        - "set"
-      response: "ERR CONFIG SET is disabled in this simulation"
-      event_type: "exploit_attempt"
-    - command: "SAVE"
-      response: "ERR persistence write is disabled in this simulation"
-      event_type: "exploit_attempt"
-    - command: "BGSAVE"
-      response: "ERR persistence write is disabled in this simulation"
-      event_type: "exploit_attempt"
-    - command: "SET"
-      args_contains:
-        - "authorized_keys"
-      response: "OK"
-      event_type: "exploit_attempt"
-    - command: "SET"
-      args_contains:
-        - "cron"
-      response: "OK"
-      event_type: "exploit_attempt"

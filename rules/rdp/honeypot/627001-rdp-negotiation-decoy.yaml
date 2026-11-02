@@ -1,0 +1,20 @@
+id: 627001
+defaultPort: 3389
+name: "RDP 连接协商诱捕"
+nameEn: "RDP Negotiation Decoy"
+cve: null
+category: "honeypot"
+vendor: "Microsoft"
+product: "RDP"
+severity: "info"
+references:
+  - "https://learn.microsoft.com/en-us/windows/win32/termserv/remote-desktop-activex-control-reference"
+tags:
+  - "rdp"
+  - "honeypot"
+  - "discovery"
+ruleVersion: "0.1.0-alpha.1"
+descriptionZh: "响应 RDP X.224 标准安全协商并记录客户端用户名提示，拒绝 TLS/NLA 请求；不验证口令或提供远程桌面会话。"
+descriptionEn: "Responds to RDP X.224 Standard Security negotiation and records username hints, rejecting TLS/NLA requests without password authentication or desktop sessions."
+protocol: "rdp"
+configYaml: {}

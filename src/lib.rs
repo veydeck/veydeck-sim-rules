@@ -104,6 +104,171 @@ pub struct YamlRule {
     pub config_yaml: serde_json::Value, // 直接将嵌套的诱捕细节解析为 JSON 对象
 }
 
+/// 审计协议配置中的服务身份、HTTP 路径匹配与原生认证及版本查询约束。
+///
+/// 打包和测试共用此检查；协议行为仍使用 snake_case，规则元数据使用 camelCase。
+pub fn audit_rule_behavior(rule: &YamlRule) -> Result<(), String> {
+    let config = rule
+        .config_yaml
+        .as_object()
+        .ok_or("configYaml must be an object")?;
+    let allowed: Option<&[&str]> = match rule.protocol.as_str() {
+        "redis" => Some(&[
+            "server_version",
+            "require_auth",
+            "password",
+            "server_info",
+            "keys",
+            "command_responses",
+        ]),
+        "rdp" => Some(&[]),
+        "smb" => Some(&["server_name", "domain"]),
+        "ldap" => Some(&["base_dn", "vendor_name", "vendor_version"]),
+        "dns" => Some(&[
+            "records",
+            "default_ipv4",
+            "ttl",
+            "server_version",
+            "server_name",
+        ]),
+        _ => None,
+    };
+    if let Some(allowed) = allowed {
+        for key in config.keys() {
+            if !allowed.contains(&key.as_str()) {
+                return Err(format!(
+                    "Unsupported configuration field {key} for {}",
+                    rule.protocol
+                ));
+            }
+        }
+    }
+    for key in [
+        "banner",
+        "server_header",
+        "server_version",
+        "server_name",
+        "domain",
+        "hostname",
+        "vendor_name",
+        "vendor_version",
+    ] {
+        if let Some(value) = config.get(key) {
+            let text = value
+                .as_str()
+                .ok_or_else(|| format!("{key} must be a string"))?;
+            if text.trim().is_empty() || text.chars().any(char::is_control) {
+                return Err(format!(
+                    "{key} must be non-empty single-line text without control characters"
+                ));
+            }
+            if key != "banner" && text.len() > 255 {
+                return Err(format!("{key} must not exceed 255 bytes"));
+            }
+        }
+    }
+    if let Some(banner) = config.get("banner").and_then(serde_json::Value::as_str) {
+        let prefix = match rule.protocol.as_str() {
+            "smtp" | "ftp" => "220",
+            "pop3" => "+OK",
+            "imap" => "* OK",
+            _ => "",
+        };
+        if !prefix.is_empty() && banner.to_ascii_uppercase().starts_with(prefix) {
+            return Err("Greeting text must not include a protocol status prefix".to_string());
+        }
+        if rule.protocol == "ssh" && (!banner.starts_with("SSH-2.0-") || banner.len() > 253) {
+            return Err(
+                "SSH banner must be a complete SSH-2.0 identification line of at most 253 bytes"
+                    .to_string(),
+            );
+        }
+    }
+    let required: &[&str] = match rule.protocol.as_str() {
+        "redis" | "mysql" | "postgresql" | "mongodb" | "memcached" => &["server_version"],
+        "smb" => &["server_name", "domain"],
+        "ldap" => &["base_dn", "vendor_name", "vendor_version"],
+        "dns" => &["server_version", "server_name"],
+        _ => &[],
+    };
+    for key in required {
+        if !config.get(*key).is_some_and(serde_json::Value::is_string) {
+            return Err(format!(
+                "Built-in {} rules must explicitly configure {key}",
+                rule.protocol
+            ));
+        }
+    }
+    if rule.protocol == "http"
+        && let Some(paths) = config
+            .get("exploit_paths")
+            .and_then(serde_json::Value::as_array)
+    {
+        let mut seen = std::collections::HashSet::new();
+        for path in paths {
+            let route = path
+                .get("path")
+                .and_then(serde_json::Value::as_str)
+                .ok_or("HTTP responses must configure path")?;
+            if !route.starts_with('/')
+                || route.contains(['?', '#'])
+                || route.chars().any(char::is_whitespace)
+            {
+                return Err("HTTP path must contain only a URL path, without a query string, fragment, or whitespace".into());
+            }
+            let method = path
+                .get("trigger_method")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("*");
+            if !seen.insert((route, method))
+                || (method != "*" && seen.contains(&(route, "*")))
+                || (method == "*"
+                    && seen.iter().any(|(existing, existing_method)| {
+                        *existing == route && *existing_method != "*"
+                    }))
+            {
+                return Err(format!(
+                    "Duplicate or shadowed HTTP response: {method} {route}"
+                ));
+            }
+            if path
+                .get("response_status")
+                .and_then(serde_json::Value::as_u64)
+                .is_some_and(|status| status < 200)
+            {
+                return Err("Static HTTP responses must not declare unsupported protocol upgrades or informational responses".into());
+            }
+        }
+    }
+    if rule.protocol == "redis"
+        && let Some(responses) = config.get("command_responses")
+    {
+        let responses = responses
+            .as_array()
+            .ok_or("command_responses must be an array")?;
+        for response in responses {
+            let command = response
+                .get("command")
+                .and_then(serde_json::Value::as_str)
+                .ok_or("Custom responses must configure command")?
+                .to_ascii_uppercase();
+            if ["AUTH", "INFO", "PING", "GET", "KEYS", "SET"].contains(&command.as_str()) {
+                return Err(format!(
+                    "{command} must use the native engine response and must not be overridden with a bulk string"
+                ));
+            }
+            if let Some(body) = response.get("response").and_then(serde_json::Value::as_str)
+                && (body.starts_with("ERR ") || body.starts_with("NOAUTH "))
+            {
+                return Err(
+                    "Custom bulk strings must not impersonate RESP error responses".to_string(),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 // --- 指纹规则合规性自动化审查测试套件 (CI/CD Rules Auditor) ---
 
 #[cfg(test)]
@@ -130,8 +295,9 @@ mod tests {
     }
 
     #[derive(Debug, Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct RedisRuleConfig {
-        banner: Option<String>,
+        server_version: Option<String>,
         require_auth: Option<bool>,
         password: Option<String>,
         server_info: Option<HashMap<String, String>>,
@@ -233,17 +399,8 @@ mod tests {
     }
 
     #[derive(Debug, Deserialize)]
-    struct RdpCredential {
-        username: String,
-        password: String,
-    }
-
-    #[derive(Debug, Deserialize)]
-    #[allow(dead_code)]
-    struct RdpRuleConfig {
-        flags: Option<u32>,
-        credentials: Option<Vec<RdpCredential>>,
-    }
+    #[serde(deny_unknown_fields)]
+    struct RdpRuleConfig {}
 
     struct AuditedYamlRule {
         file_path: String,
@@ -548,23 +705,9 @@ mod tests {
     }
 
     fn assert_rdp_config(source_rule: &YamlRule, rule_context: &str) {
-        let rdp_config = serde_json::from_value::<RdpRuleConfig>(source_rule.config_yaml.clone())
-            .unwrap_or_else(|err| {
-                panic!(
-                    "Validation Error: configYaml must match RDP rule schema in {}: {:?}",
-                    rule_context, err
-                )
-            });
-        if let Some(credentials) = &rdp_config.credentials {
-            for credential in credentials {
-                assert!(
-                    !credential.username.trim().is_empty()
-                        && !credential.password.trim().is_empty(),
-                    "Validation Error: RDP credential username/password cannot be empty! {}",
-                    rule_context
-                );
-            }
-        }
+        serde_json::from_value::<RdpRuleConfig>(source_rule.config_yaml.clone()).unwrap_or_else(
+            |err| panic!("Validation Error: RDP config must be empty in {rule_context}: {err}"),
+        );
     }
 
     fn assert_http_config(source_rule: &YamlRule, rule_context: &str) {
@@ -666,13 +809,13 @@ mod tests {
                     )
                 });
 
-        if let Some(banner) = &redis_config.banner {
-            assert!(
-                !banner.trim().is_empty(),
-                "Validation Error: Redis banner cannot be empty! {}",
-                rule_context
-            );
-        }
+        assert!(
+            redis_config
+                .server_version
+                .as_ref()
+                .is_some_and(|version| !version.trim().is_empty()),
+            "Validation Error: Redis server_version is required! {rule_context}"
+        );
         if redis_config.require_auth.unwrap_or(false) {
             let password = redis_config.password.as_deref().unwrap_or_else(|| {
                 panic!(
@@ -704,20 +847,7 @@ mod tests {
             );
         }
 
-        let responses = redis_config
-            .command_responses
-            .as_deref()
-            .unwrap_or_else(|| {
-                panic!(
-                    "Validation Error: Redis command_responses is required! {}",
-                    rule_context
-                )
-            });
-        assert!(
-            !responses.is_empty(),
-            "Validation Error: Redis command_responses cannot be empty! {}",
-            rule_context
-        );
+        let responses = redis_config.command_responses.as_deref().unwrap_or(&[]);
         for response in responses {
             assert!(
                 !response.command.trim().is_empty(),
@@ -1177,7 +1307,8 @@ mod tests {
 
         for entry in &yaml_rules {
             let p = &entry.rule;
-            let rule_context = format!("Rule ID: {} (Name: '{}')", p.id, p.name);
+            let rule_context = format!("Rule ID: {} (Name: '{}')", p.id, p.name_en);
+            audit_rule_behavior(p).unwrap_or_else(|error| panic!("{rule_context}: {error}"));
 
             // 1. 唯一性校验 (数字 ID 冲突防御)
             assert!(
@@ -1510,6 +1641,78 @@ mod tests {
             }
 
             assert_safe_simulation_content(p, &rule_context);
+        }
+    }
+    #[test]
+    fn identity_audit_rejects_removed_fields_and_invalid_greeting_framing() {
+        for (protocol, patch) in [
+            ("redis", serde_json::json!({"banner":"ready"})),
+            ("rdp", serde_json::json!({"flags":0})),
+            ("rdp", serde_json::json!({"credentials":[]})),
+            ("smb", serde_json::json!({"shares":["Public"]})),
+            ("ldap", serde_json::json!({"entries":[]})),
+            ("ldap", serde_json::json!({"credentials":[]})),
+            ("smtp", serde_json::json!({"banner":"220 ready"})),
+            ("pop3", serde_json::json!({"banner":"+OK ready"})),
+            ("imap", serde_json::json!({"banner":"* OK ready"})),
+            ("ftp", serde_json::json!({"banner":"220 ready"})),
+            ("telnet", serde_json::json!({"banner":"Linux\r\n"})),
+        ] {
+            let mut rule = load_yaml_rules_for_audit()
+                .into_iter()
+                .find(|entry| entry.rule.protocol == protocol)
+                .unwrap()
+                .rule;
+            rule.config_yaml
+                .as_object_mut()
+                .unwrap()
+                .extend(patch.as_object().unwrap().clone());
+            assert!(audit_rule_behavior(&rule).is_err(), "{protocol}: {patch}");
+        }
+    }
+
+    #[test]
+    fn redis_identity_audit_rejects_native_command_and_error_overrides() {
+        let mut rule = load_yaml_rules_for_audit()
+            .into_iter()
+            .find(|entry| entry.rule.protocol == "redis")
+            .unwrap()
+            .rule;
+        for command in ["AUTH", "info", "PING", "GET", "KEYS", "SET"] {
+            rule.config_yaml["command_responses"] =
+                serde_json::json!([{"command":command,"response":"OK"}]);
+            assert!(audit_rule_behavior(&rule).is_err(), "{command}");
+        }
+        rule.config_yaml["command_responses"] =
+            serde_json::json!([{"command":"SAVE","response":"ERR disabled"}]);
+        assert!(audit_rule_behavior(&rule).is_err());
+        rule.config_yaml
+            .as_object_mut()
+            .unwrap()
+            .remove("command_responses");
+        assert!(audit_rule_behavior(&rule).is_ok());
+        rule.config_yaml
+            .as_object_mut()
+            .unwrap()
+            .remove("server_version");
+        assert!(audit_rule_behavior(&rule).is_err());
+    }
+    #[test]
+    fn http_audit_rejects_unreachable_query_paths_and_unsupported_upgrade_responses() {
+        let mut rule = load_yaml_rules_for_audit()
+            .into_iter()
+            .find(|entry| entry.rule.protocol == "http")
+            .unwrap()
+            .rule;
+        for paths in [
+            serde_json::json!([{"path":"/cli?remoting=true","response_status":200}]),
+            serde_json::json!([{"path":"/ws","response_status":101}]),
+            serde_json::json!([{"path":"/cli","trigger_method":"POST"},{"path":"/cli","trigger_method":"POST"}]),
+            serde_json::json!([{"path":"/cli"},{"path":"/cli","trigger_method":"POST"}]),
+            serde_json::json!([{"path":"/cli","trigger_method":"POST"},{"path":"/cli"}]),
+        ] {
+            rule.config_yaml["exploit_paths"] = paths;
+            assert!(audit_rule_behavior(&rule).is_err());
         }
     }
 }

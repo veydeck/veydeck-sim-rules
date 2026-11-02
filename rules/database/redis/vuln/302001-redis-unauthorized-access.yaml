@@ -19,6 +19,7 @@ descriptionZh: "仿真 Redis 未授权访问服务，响应常见探测命令并
 descriptionEn: "Simulates Redis unauthorized access behavior, responding to common probe commands and flagging high-risk administrative commands."
 protocol: "redis"
 configYaml:
+  server_version: "6.2.14"
   require_auth: false
   server_info:
     role: "master"
@@ -29,19 +30,3 @@ configYaml:
     config:database: "mysql://app:example@127.0.0.1:3306/app"
     queue:jobs: "pending"
     feature:flag: "enabled"
-  command_responses:
-    - command: "CONFIG"
-      response: "ERR unknown command 'CONFIG', with args beginning with:"
-      event_type: "exploit_attempt"
-    - command: "SLAVEOF"
-      response: "ERR command is disabled in this simulation"
-      event_type: "exploit_attempt"
-    - command: "REPLICAOF"
-      response: "ERR command is disabled in this simulation"
-      event_type: "exploit_attempt"
-    - command: "MODULE"
-      response: "ERR command is disabled in this simulation"
-      event_type: "exploit_attempt"
-    - command: "EVAL"
-      response: "ERR command is disabled in this simulation"
-      event_type: "exploit_attempt"

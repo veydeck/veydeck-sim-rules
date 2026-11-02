@@ -15,7 +15,7 @@ descriptionZh: "模拟遗留设备 Telnet 登录与命令交互并审计口令�
 descriptionEn: "Simulates a legacy Telnet login and command shell while auditing credential guesses."
 protocol: "telnet"
 configYaml:
-  banner: "Embedded Linux 4.19\r\n"
+  banner: "Embedded Linux 4.19"
   prompt: "device# "
   credentials:
     - username: "admin"

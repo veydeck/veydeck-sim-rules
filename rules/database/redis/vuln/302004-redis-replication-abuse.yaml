@@ -19,6 +19,7 @@ descriptionZh: "仿真 Redis 主从复制与模块加载攻击链探测，识别
 descriptionEn: "Simulates Redis replication and module-loading attack-chain probes, identifying high-risk commands such as SLAVEOF, REPLICAOF, and MODULE LOAD."
 protocol: "redis"
 configYaml:
+  server_version: "6.2.14"
   require_auth: false
   server_info:
     role: "master"
@@ -26,21 +27,3 @@ configYaml:
     repl_backlog_active: "1"
   keys:
     replication:status: "standalone"
-  command_responses:
-    - command: "SLAVEOF"
-      response: "ERR replication reconfiguration is disabled in this simulation"
-      event_type: "exploit_attempt"
-    - command: "REPLICAOF"
-      response: "ERR replication reconfiguration is disabled in this simulation"
-      event_type: "exploit_attempt"
-    - command: "MODULE"
-      args_contains:
-        - "load"
-      response: "ERR module loading is disabled in this simulation"
-      event_type: "exploit_attempt"
-    - command: "CONFIG"
-      args_contains:
-        - "set"
-        - "dir"
-      response: "ERR CONFIG SET dir is disabled in this simulation"
-      event_type: "exploit_attempt"

@@ -17,6 +17,7 @@ use flate2::write::GzEncoder;
 use ring::signature;
 use veydeck_sim_rules::{
     RuleEndpointProto, RulePackageManifestProto, SimRulePackageProto, SimRuleProto, YamlRule,
+    audit_rule_behavior,
 };
 
 /// 该规则库要求的最低主控版本号，当规则库开始依赖主控新版本才引入的解析能力时更新
@@ -30,12 +31,15 @@ const PACKAGE_SCHEMA_VERSION: i32 = 1;
 #[command(
     name = "veydeck-rules-pack",
     version = env!("CARGO_PKG_VERSION"),
-    about = "Veydeck 仿真规则库打包与签名工具",
+    about = "Veydeck simulation rules packager and signing tool",
     long_about = None
 )]
 struct Args {
     /// 规则库的版本号 (例如: 0.1.0-alpha.1)。未指定时默认使用 Cargo.toml 中的版本号
-    #[arg(value_name = "VERSION")]
+    #[arg(
+        value_name = "VERSION",
+        help = "Rules package version (defaults to the version in Cargo.toml)"
+    )]
     package_version: Option<String>,
 }
 
@@ -476,9 +480,10 @@ fn audit_rules(rules: &[LoadedRule]) -> Result<(), Box<dyn std::error::Error>> {
 
     for entry in rules {
         let r = &entry.rule;
+        audit_rule_behavior(r).map_err(|error| format!("{}: {error}", entry.file_path))?;
         let context = format!(
             "File: '{}' (ID: {}, Name: '{}')",
-            entry.file_path, r.id, r.name
+            entry.file_path, r.id, r.name_en
         );
 
         // 1. ID 冲突防御
@@ -656,5 +661,28 @@ mod tests {
         assert_eq!(endpoints[0].transport, "udp");
         assert_eq!(endpoints[0].container_port, 161);
         assert_eq!(endpoints[0].default_host_port, 161);
+    }
+    #[test]
+    fn package_audit_accepts_current_inventory_without_signing() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("rules");
+        let mut rules = Vec::new();
+        super::visit_rules_dir(&root, &mut rules, &root).unwrap();
+        assert_eq!(rules.len(), 51);
+        super::audit_rules(&rules).unwrap();
+    }
+
+    #[test]
+    fn package_audit_rejects_removed_rdp_fields_before_serialization() {
+        let mut rule: veydeck_sim_rules::YamlRule = serde_yaml::from_str(include_str!(
+            "../../rules/rdp/honeypot/627001-rdp-negotiation-decoy.yaml"
+        ))
+        .unwrap();
+        rule.config_yaml = serde_json::json!({"flags":0});
+        let error = super::audit_rules(&[super::LoadedRule {
+            file_path: "rdp/honeypot/invalid.yaml".into(),
+            rule,
+        }])
+        .unwrap_err();
+        assert!(error.to_string().contains("flags"));
     }
 }
