@@ -1,0 +1,29 @@
+id: 170001
+defaultPort: 80
+name: "HTTP 蜜罐服务"
+nameEn: "HTTP Honeypot Service"
+cve: null
+category: "honeypot"
+vendor: "Generic"
+product: "HTTP Service"
+severity: "info"
+references:
+  - "https://www.rfc-editor.org/rfc/rfc7617"
+tags: ["http", "honeypot", "authentication"]
+descriptionZh: "提供 HTTP 服务识别、Basic 与真实表单认证、有限登录会话和合成管理页面，记录认证尝试与请求。"
+descriptionEn: "Provides HTTP discovery, Basic and form authentication, limited login sessions, a synthetic management page, and authentication auditing."
+protocol: "http"
+configYaml:
+  server_header: "nginx/1.24.0"
+  credentials:
+    - username: "admin"
+      password: "admin"
+  html: |
+    <!DOCTYPE html>
+    <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Service Administration</title>
+    <style>body{margin:0;background:#f3f4f6;color:#1f2937;font:14px system-ui,sans-serif;display:grid;min-height:100vh;place-items:center}main{width:min(320px,85vw);padding:28px;background:white;border:1px solid #d1d5db;border-radius:6px}h1{font-size:20px;margin-top:0}label{display:block;margin-top:16px}input{box-sizing:border-box;width:100%;padding:9px;margin-top:6px;border:1px solid #9ca3af;border-radius:4px}button{width:100%;margin-top:20px;padding:10px;background:#334155;color:white;border:0;border-radius:4px}small{display:block;margin-top:20px;color:#64748b}</style></head>
+    <body><main data-page="service-login"><h1>Service Administration</h1><p>Sign in to manage internal services.</p>
+    <form action="/login" method="post"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required maxlength="1024">
+    <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="4096">
+    <button type="submit">Sign in</button></form><small>Internal services management</small></main></body></html>

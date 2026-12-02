@@ -1,7 +1,7 @@
 id: 507001
 defaultPort: 53
-name: "DNS 诱捕解析服务"
-nameEn: "DNS Decoy Resolver"
+name: "DNS 蜜罐服务"
+nameEn: "DNS Honeypot Service"
 cve: null
 category: "honeypot"
 vendor: "Veydeck"
@@ -10,7 +10,6 @@ severity: "info"
 references:
   - "https://www.rfc-editor.org/rfc/rfc1035"
 tags: ["dns", "tcp", "udp", "honeypot"]
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "同时响应 TCP/UDP A 记录查询和 version.bind、id.server 的 CHAOS TXT 身份探测，并审计查询。"
 descriptionEn: "Responds to A-record queries and version.bind/id.server CHAOS TXT identity probes over TCP and UDP while auditing queries."
 protocol: "dns"

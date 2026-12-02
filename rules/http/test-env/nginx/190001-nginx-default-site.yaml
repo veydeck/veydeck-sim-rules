@@ -13,7 +13,6 @@ tags:
   - "http"
   - "nginx"
   - "test-env"
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "模拟 Nginx 1.24 默认站点与常见探测路径，用于搭建通用 HTTP 测试环境并记录访问行为。"
 descriptionEn: "Simulates an NGINX 1.24 default site and common probe paths for generic HTTP test environment coverage."
 protocol: "http"

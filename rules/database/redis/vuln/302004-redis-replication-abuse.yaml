@@ -14,7 +14,6 @@ tags:
   - "database"
   - "replication"
   - "module-load"
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "仿真 Redis 主从复制与模块加载攻击链探测，识别 SLAVEOF、REPLICAOF、MODULE LOAD 等高危命令。"
 descriptionEn: "Simulates Redis replication and module-loading attack-chain probes, identifying high-risk commands such as SLAVEOF, REPLICAOF, and MODULE LOAD."
 protocol: "redis"

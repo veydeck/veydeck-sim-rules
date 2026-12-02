@@ -1,7 +1,7 @@
 id: 517001
 defaultPort: 161
-name: "SNMP 诱捕 Agent"
-nameEn: "SNMP Decoy Agent"
+name: "SNMP 蜜罐服务"
+nameEn: "SNMP Honeypot Service"
 cve: null
 category: "honeypot"
 vendor: "Veydeck"
@@ -10,7 +10,6 @@ severity: "info"
 references:
   - "https://www.rfc-editor.org/rfc/rfc3416"
 tags: ["snmp", "network", "udp", "honeypot", "discovery"]
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "提供可被服务探测识别的 SNMP v1/v2c 系统信息和 OID 响应。"
 descriptionEn: "Provides identifiable SNMP v1/v2c system information and OID responses."
 protocol: "snmp"

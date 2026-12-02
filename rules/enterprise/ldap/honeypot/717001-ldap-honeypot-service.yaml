@@ -1,0 +1,22 @@
+id: 717001
+defaultPort: 389
+name: "LDAP 蜜罐服务"
+nameEn: "LDAP Honeypot Service"
+cve: null
+category: "honeypot"
+vendor: "OpenLDAP"
+product: "LDAP"
+severity: "info"
+references:
+  - "https://www.rfc-editor.org/rfc/rfc4511"
+tags: ["ldap", "rootdse", "discovery", "honeypot"]
+descriptionZh: "提供 LDAPv3 匿名 RootDSE 探测与具名 Simple Bind 认证，认证后可查询基准 DN 的合成目录条目，并记录认证材料与结果。"
+descriptionEn: "Provides anonymous LDAPv3 RootDSE discovery, named Simple Bind authentication, and an authenticated synthetic base-DN entry with authentication auditing."
+protocol: "ldap"
+configYaml:
+  base_dn: "dc=lab,dc=example"
+  vendor_name: "OpenLDAP"
+  vendor_version: "2.6.8"
+  credentials:
+    - username: "cn=admin,dc=lab,dc=example"
+      password: "admin"

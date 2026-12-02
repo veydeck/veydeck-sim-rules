@@ -1,7 +1,7 @@
 id: 607001
 defaultPort: 21
-name: "FTP 弱口令"
-nameEn: "FTP Weak Password"
+name: "FTP 蜜罐服务"
+nameEn: "FTP Honeypot Service"
 cve: null
 category: "honeypot"
 vendor: "vsftpd"
@@ -13,7 +13,6 @@ tags:
   - "ftp"
   - "honeypot"
   - "weak_password"
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "模拟标准 FTP 服务交互，提供 USER/PASS 弱口令认证交互和基础命令审计。"
 descriptionEn: "Simulate standard FTP interaction, providing USER/PASS authentication and basic command auditing."
 protocol: "ftp"

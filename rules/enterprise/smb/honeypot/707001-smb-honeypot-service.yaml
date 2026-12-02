@@ -1,0 +1,21 @@
+id: 707001
+defaultPort: 445
+name: "SMB 蜜罐服务"
+nameEn: "SMB Honeypot Service"
+cve: null
+category: "honeypot"
+vendor: "Microsoft"
+product: "SMB"
+severity: "info"
+references:
+  - "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/"
+tags: ["smb", "enterprise", "honeypot"]
+descriptionZh: "提供 SMB 2.0.2/2.1 协商、NTLMv2 认证及签名会话，认证后可列举 Public 合成只读共享并读取 README.txt；记录认证挑战响应与文件访问，拒绝写入、创建和删除。"
+descriptionEn: "Provides SMB 2.0.2/2.1, NTLMv2 authentication and signed sessions with a synthetic read-only Public share containing README.txt. Captures authentication proofs and file access while denying writes, creation and deletion."
+protocol: "smb"
+configYaml:
+  server_name: "FILESRV01"
+  domain: "LAB"
+  credentials:
+    - username: "admin"
+      password: "admin"

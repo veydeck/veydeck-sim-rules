@@ -96,7 +96,6 @@ pub struct YamlRule {
     pub severity: String,
     pub references: Vec<String>,
     pub tags: Vec<String>,
-    pub rule_version: String,
     pub description_zh: String,
     pub description_en: String,
     pub protocol: String,
@@ -122,8 +121,8 @@ pub fn audit_rule_behavior(rule: &YamlRule) -> Result<(), String> {
             "command_responses",
         ]),
         "rdp" => Some(&[]),
-        "smb" => Some(&["server_name", "domain"]),
-        "ldap" => Some(&["base_dn", "vendor_name", "vendor_version"]),
+        "smb" => Some(&["server_name", "domain", "credentials"]),
+        "ldap" => Some(&["base_dn", "vendor_name", "vendor_version", "credentials"]),
         "dns" => Some(&[
             "records",
             "default_ipv4",
@@ -140,6 +139,150 @@ pub fn audit_rule_behavior(rule: &YamlRule) -> Result<(), String> {
                     "Unsupported configuration field {key} for {}",
                     rule.protocol
                 ));
+            }
+        }
+    }
+    if matches!(rule.protocol.as_str(), "mysql" | "postgresql")
+        && let Some(method) = config.get("authentication_method")
+    {
+        let method = method
+            .as_str()
+            .ok_or("authentication_method must be a string")?;
+        let allowed = if rule.protocol == "postgresql" {
+            matches!(method, "password" | "scram-sha-256")
+        } else {
+            matches!(method, "mysql_native_password" | "caching_sha2_password")
+        };
+        if !allowed {
+            return Err("unsupported database authentication method".into());
+        }
+    }
+    if matches!(rule.protocol.as_str(), "mysql" | "postgresql" | "mongodb") {
+        let mut names = std::collections::HashSet::new();
+        if let Some(entries) = config
+            .get("credentials")
+            .and_then(serde_json::Value::as_array)
+        {
+            for entry in entries {
+                let username = entry
+                    .get("username")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("");
+                if username.is_empty()
+                    || username.chars().any(char::is_control)
+                    || !names.insert(username)
+                {
+                    return Err("database credentials require unique valid usernames".into());
+                }
+            }
+        }
+    }
+    if rule.protocol == "mongodb" {
+        if let Some(database) = config.get("auth_database")
+            && !database.as_str().is_some_and(|name| {
+                !name.is_empty() && name.len() <= 63 && !name.chars().any(char::is_control)
+            })
+        {
+            return Err("invalid MongoDB authentication database".into());
+        }
+        if let Some(value) = config.get("require_auth")
+            && !value.is_boolean()
+        {
+            return Err("MongoDB require_auth must be a boolean".into());
+        }
+    }
+    if rule.protocol == "http"
+        && rule.category == "cve_sim"
+        && !config
+            .get("exploit_paths")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|paths| !paths.is_empty())
+    {
+        return Err("HTTP CVE rules require exploit_paths".into());
+    }
+    if rule.protocol == "http"
+        && let Some(entries) = config
+            .get("credentials")
+            .and_then(serde_json::Value::as_array)
+    {
+        for entry in entries {
+            let username = entry
+                .get("username")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            let password = entry
+                .get("password")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            if username.contains(':')
+                || username.chars().any(char::is_control)
+                || password.chars().any(char::is_control)
+            {
+                return Err(
+                    "HTTP credentials contain invalid control characters or username separators"
+                        .into(),
+                );
+            }
+        }
+    }
+    if rule.protocol == "vnc" {
+        if let Some(password) = config.get("password") {
+            let password = password.as_str().ok_or("VNC password must be a string")?;
+            if password.is_empty() || password.len() > 8 || !password.is_ascii() {
+                return Err("VNC password must contain 1 to 8 ASCII bytes".into());
+            }
+        }
+        let requires_password = config
+            .get("security_types")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|types| {
+                types
+                    .iter()
+                    .any(|value| matches!(value.as_str(), Some("vnc_auth" | "vnc-auth")))
+            });
+        if requires_password && !config.contains_key("password") {
+            return Err("VNC authentication requires a configured password".into());
+        }
+    }
+    if rule.protocol == "smb" {
+        if rule.category == "honeypot"
+            && config
+                .get("credentials")
+                .and_then(serde_json::Value::as_array)
+                .is_none_or(|items| items.is_empty())
+        {
+            return Err("SMB honeypot service requires at least one credential".into());
+        }
+        let mut names = std::collections::HashSet::new();
+        for entry in config
+            .get("credentials")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(username) = entry.get("username").and_then(serde_json::Value::as_str)
+                && (username.chars().any(char::is_control)
+                    || !names.insert(username.to_ascii_lowercase()))
+            {
+                return Err("SMB usernames must be valid and unique without case ambiguity".into());
+            }
+        }
+    }
+    if let Some(credentials) = config.get("credentials") {
+        let entries = credentials
+            .as_array()
+            .ok_or("credentials must be an array")?;
+        for entry in entries {
+            let username = entry
+                .get("username")
+                .and_then(serde_json::Value::as_str)
+                .ok_or("credential username must be a string")?;
+            let password = entry
+                .get("password")
+                .and_then(serde_json::Value::as_str)
+                .ok_or("credential password must be a string")?;
+            if username.is_empty() || username.len() > 1024 || password.len() > 4096 {
+                return Err("credential exceeds authentication limits".into());
             }
         }
     }
@@ -748,17 +891,14 @@ mod tests {
             );
         }
 
-        let exploit_paths = http_config.exploit_paths.as_deref().unwrap_or_else(|| {
-            panic!(
-                "Validation Error: exploit_paths is required! {}",
+        let exploit_paths = http_config.exploit_paths.as_deref().unwrap_or_default();
+        if source_rule.category == "cve_sim" {
+            assert!(
+                !exploit_paths.is_empty(),
+                "Validation Error: HTTP CVE rules require exploit_paths. {}",
                 rule_context
-            )
-        });
-        assert!(
-            !exploit_paths.is_empty(),
-            "Validation Error: exploit_paths cannot be empty! {}",
-            rule_context
-        );
+            );
+        }
 
         for exploit_path in exploit_paths {
             assert!(
@@ -1295,6 +1435,27 @@ mod tests {
         rules
     }
 
+    /// 每个受支持协议必须且只能提供一条命名统一的基础蜜罐规则。
+    #[test]
+    fn baseline_honeypots_cover_every_protocol_once() {
+        let rules = load_yaml_rules_for_audit();
+        for protocol in ALLOWED_PROTOCOLS {
+            let baseline = rules
+                .iter()
+                .filter(|entry| {
+                    entry.rule.category == "honeypot" && entry.rule.protocol == *protocol
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                baseline.len(),
+                1,
+                "{protocol}: expected one baseline honeypot"
+            );
+            assert!(baseline[0].rule.name.ends_with(" 蜜罐服务"));
+            assert!(baseline[0].rule.name_en.ends_with(" Honeypot Service"));
+        }
+    }
+
     #[test]
     fn test_rules_auditor_suite() {
         let yaml_rules = load_yaml_rules_for_audit();
@@ -1363,11 +1524,6 @@ mod tests {
             assert!(
                 !p.product.trim().is_empty(),
                 "Validation Error: product cannot be empty! {}",
-                rule_context
-            );
-            assert!(
-                !p.rule_version.trim().is_empty(),
-                "Validation Error: ruleVersion cannot be empty! {}",
                 rule_context
             );
             assert!(
@@ -1644,6 +1800,23 @@ mod tests {
         }
     }
     #[test]
+    fn smb_honeypot_requires_accounts_without_case_ambiguity() {
+        let mut rule = load_yaml_rules_for_audit()
+            .into_iter()
+            .find(|entry| entry.rule.protocol == "smb")
+            .unwrap()
+            .rule;
+        assert!(audit_rule_behavior(&rule).is_ok());
+        for credentials in [
+            serde_json::json!([]),
+            serde_json::json!([{"username":"Admin","password":"a"},{"username":"admin","password":"b"}]),
+        ] {
+            rule.config_yaml["credentials"] = credentials;
+            assert!(audit_rule_behavior(&rule).is_err());
+        }
+    }
+
+    #[test]
     fn identity_audit_rejects_removed_fields_and_invalid_greeting_framing() {
         for (protocol, patch) in [
             ("redis", serde_json::json!({"banner":"ready"})),
@@ -1651,7 +1824,10 @@ mod tests {
             ("rdp", serde_json::json!({"credentials":[]})),
             ("smb", serde_json::json!({"shares":["Public"]})),
             ("ldap", serde_json::json!({"entries":[]})),
-            ("ldap", serde_json::json!({"credentials":[]})),
+            (
+                "ldap",
+                serde_json::json!({"credentials":[{"username": 42, "password": "test"}]}),
+            ),
             ("smtp", serde_json::json!({"banner":"220 ready"})),
             ("pop3", serde_json::json!({"banner":"+OK ready"})),
             ("imap", serde_json::json!({"banner":"* OK ready"})),

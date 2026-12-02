@@ -1,7 +1,7 @@
 id: 637001
 defaultPort: 23
-name: "Telnet 诱捕服务"
-nameEn: "Telnet Decoy Service"
+name: "Telnet 蜜罐服务"
+nameEn: "Telnet Honeypot Service"
 cve: null
 category: "honeypot"
 vendor: "Generic"
@@ -10,7 +10,6 @@ severity: "info"
 references:
   - "https://www.rfc-editor.org/rfc/rfc854"
 tags: ["telnet", "honeypot", "remote_access"]
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "模拟遗留设备 Telnet 登录与命令交互并审计口令猜测。"
 descriptionEn: "Simulates a legacy Telnet login and command shell while auditing credential guesses."
 protocol: "telnet"

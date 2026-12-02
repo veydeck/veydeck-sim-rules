@@ -14,7 +14,6 @@ tags:
   - "database"
   - "unauthorized-access"
   - "tcp"
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "仿真 Redis 未授权访问服务，响应常见探测命令并标记高风险管理命令。"
 descriptionEn: "Simulates Redis unauthorized access behavior, responding to common probe commands and flagging high-risk administrative commands."
 protocol: "redis"

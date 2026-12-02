@@ -1,7 +1,7 @@
 id: 307001
 defaultPort: 6379
-name: "Redis 诱捕服务"
-nameEn: "Redis Decoy Service"
+name: "Redis 蜜罐服务"
+nameEn: "Redis Honeypot Service"
 cve: null
 category: "honeypot"
 vendor: "Redis"
@@ -14,7 +14,6 @@ tags:
   - "database"
   - "honeypot"
   - "decoy"
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "仿真暴露在内网中的 Redis 诱捕服务，提供有限键值和管理命令响应，用于记录横向移动和自动化扫描行为。"
 descriptionEn: "Simulates an internal Redis decoy service with limited key/value data and management command responses to record lateral movement and automated scanning behavior."
 protocol: "redis"

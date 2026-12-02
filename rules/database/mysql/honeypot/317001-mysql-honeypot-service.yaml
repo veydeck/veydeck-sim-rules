@@ -1,7 +1,7 @@
 id: 317001
 defaultPort: 3306
-name: "MySQL 诱捕服务"
-nameEn: "MySQL Decoy Service"
+name: "MySQL 蜜罐服务"
+nameEn: "MySQL Honeypot Service"
 cve: null
 category: "honeypot"
 vendor: "Oracle"
@@ -10,15 +10,15 @@ severity: "info"
 references:
   - "https://dev.mysql.com/doc/dev/mysql-server/latest/page_protocol_connection_phase.html"
 tags: ["mysql", "database", "honeypot"]
-ruleVersion: "0.1.0-alpha.1"
-descriptionZh: "提供可识别的 MySQL 握手和弱口令服务并记录认证探测。"
-descriptionEn: "Provides an identifiable MySQL handshake and weak-credential service while recording authentication probes."
+descriptionZh: "提供 MySQL 随机挑战、caching_sha2_password 认证、TLS 协商及有限版本查询，记录认证材料与结果。"
+descriptionEn: "Provides MySQL random challenges, caching_sha2_password authentication, TLS negotiation, limited version queries and authentication auditing."
 protocol: "mysql"
 configYaml:
+  authentication_method: "caching_sha2_password"
   server_version: "8.0.36-veydeck"
   credentials:
     - username: "root"
       password: "root"
-    - username: "root"
+    - username: "admin"
       password: "admin"
   databases: ["mysql", "information_schema"]

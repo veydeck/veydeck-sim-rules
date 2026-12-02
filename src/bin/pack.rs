@@ -269,13 +269,35 @@ fn protocol_endpoints(
             .collect());
     }
     let transport = if protocol == "snmp" { "udp" } else { "tcp" };
-    Ok(vec![RuleEndpointProto {
+    let mut endpoints = vec![RuleEndpointProto {
         id: "main".to_string(),
         transport: transport.to_string(),
         container_port: i32::from(container_port),
         default_host_port: i32::from(default_host_port),
         required: true,
-    }])
+    }];
+    let tls_port = match protocol {
+        "http" => Some(443),
+        "smtp" => Some(465),
+        "pop3" => Some(995),
+        "imap" => Some(993),
+        "ftp" => Some(990),
+        "ldap" => Some(636),
+        "mqtt" => Some(8883),
+        "redis" => Some(6380),
+        "mongodb" => Some(27018),
+        _ => None,
+    };
+    if let Some(port) = tls_port {
+        endpoints.push(RuleEndpointProto {
+            id: "tls".into(),
+            transport: "tcp".into(),
+            container_port: port,
+            default_host_port: port,
+            required: false,
+        });
+    }
+    Ok(endpoints)
 }
 
 struct LoadedRule {
@@ -422,17 +444,8 @@ fn seed_to_key_pair(seed: &[u8]) -> Result<signature::Ed25519KeyPair, Box<dyn st
     if seed.len() != 32 {
         return Err(format!("Invalid seed length: {} (expected 32)", seed.len()).into());
     }
-    let mut pkcs8 = vec![
-        0x30, 0x2e, // Sequence (46 bytes)
-        0x02, 0x01, 0x00, // Version 0
-        0x30, 0x05, // Algorithm Identifier (5 bytes)
-        0x06, 0x03, 0x2b, 0x65, 0x70, // OID 1.3.101.112 (curve Ed25519)
-        0x04, 0x22, // Octet String (34 bytes)
-        0x04, 0x20, // Octet String (32 bytes seed)
-    ];
-    pkcs8.extend_from_slice(seed);
-    let key_pair = signature::Ed25519KeyPair::from_pkcs8(&pkcs8)
-        .map_err(|err| format!("Invalid private key PKCS#8: {:?}", err))?;
+    let key_pair = signature::Ed25519KeyPair::from_seed_unchecked(seed)
+        .map_err(|err| format!("Invalid Ed25519 seed: {err:?}"))?;
     Ok(key_pair)
 }
 
@@ -442,7 +455,7 @@ fn der_to_key_pair(
     if der_bytes.len() == 32 {
         seed_to_key_pair(der_bytes)
     } else {
-        let key_pair = signature::Ed25519KeyPair::from_pkcs8(der_bytes)
+        let key_pair = signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(der_bytes)
             .map_err(|err| format!("Invalid private key PKCS#8: {:?}", err))?;
         Ok(key_pair)
     }
@@ -633,12 +646,59 @@ fn audit_rules(rules: &[LoadedRule]) -> Result<(), Box<dyn std::error::Error>> {
             _ => {}
         }
     }
+    for protocol in allowed_protocols {
+        let baselines = rules
+            .iter()
+            .filter(|entry| entry.rule.protocol == protocol && entry.rule.category == "honeypot")
+            .collect::<Vec<_>>();
+        if baselines.len() != 1
+            || !baselines[0].rule.name.ends_with(" 蜜罐服务")
+            || !baselines[0].rule.name_en.ends_with(" Honeypot Service")
+        {
+            return Err(format!(
+                "{protocol}: expected exactly one consistently named baseline honeypot rule"
+            )
+            .into());
+        }
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::protocol_endpoints;
+    use super::{load_key_pair_from_bytes, protocol_endpoints, seed_to_key_pair};
+    use base64::Engine;
+    use ring::signature;
+
+    #[test]
+    fn signing_key_loader_accepts_seed_and_openssl_pkcs8_v1() {
+        use ring::signature::KeyPair;
+        let seed = [7_u8; 32];
+        let expected = signature::Ed25519KeyPair::from_seed_unchecked(&seed).unwrap();
+        let mut der = vec![
+            0x30, 0x2e, 0x02, 0x01, 0, 0x30, 5, 6, 3, 0x2b, 0x65, 0x70, 4, 0x22, 4, 0x20,
+        ];
+        der.extend(seed);
+        for bytes in [
+            seed.to_vec(),
+            hex::encode(seed).into_bytes(),
+            der.clone(),
+            format!(
+                "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----",
+                base64::engine::general_purpose::STANDARD.encode(&der)
+            )
+            .into_bytes(),
+        ] {
+            let actual = load_key_pair_from_bytes(&bytes).unwrap();
+            assert_eq!(actual.public_key().as_ref(), expected.public_key().as_ref());
+            signature::UnparsedPublicKey::new(&signature::ED25519, actual.public_key())
+                .verify(b"acceptance", actual.sign(b"acceptance").as_ref())
+                .unwrap();
+        }
+        assert!(seed_to_key_pair(&seed[..31]).is_err());
+        der[11] ^= 1;
+        assert!(load_key_pair_from_bytes(&der).is_err());
+    }
 
     #[test]
     fn dns_rules_are_packed_with_tcp_and_udp_endpoints() {
@@ -674,7 +734,7 @@ mod tests {
     #[test]
     fn package_audit_rejects_removed_rdp_fields_before_serialization() {
         let mut rule: veydeck_sim_rules::YamlRule = serde_yaml::from_str(include_str!(
-            "../../rules/rdp/honeypot/627001-rdp-negotiation-decoy.yaml"
+            "../../rules/rdp/honeypot/627001-rdp-honeypot-service.yaml"
         ))
         .unwrap();
         rule.config_yaml = serde_json::json!({"flags":0});
@@ -684,5 +744,38 @@ mod tests {
         }])
         .unwrap_err();
         assert!(error.to_string().contains("flags"));
+    }
+
+    #[test]
+    fn package_audit_rejects_missing_baseline_protocol() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("rules");
+        let mut rules = Vec::new();
+        super::visit_rules_dir(&root, &mut rules, &root).unwrap();
+        rules.retain(|entry| !(entry.rule.protocol == "mqtt" && entry.rule.category == "honeypot"));
+        assert!(super::audit_rules(&rules).is_err());
+    }
+
+    #[test]
+    fn tls_endpoints_are_optional_and_do_not_change_primary_ports() {
+        for (protocol, port) in [
+            ("http", 443),
+            ("smtp", 465),
+            ("pop3", 995),
+            ("imap", 993),
+            ("ftp", 990),
+            ("ldap", 636),
+            ("mqtt", 8883),
+            ("redis", 6380),
+            ("mongodb", 27018),
+        ] {
+            let endpoints = protocol_endpoints(protocol, Some(22000)).unwrap();
+            assert_eq!(endpoints.len(), 2);
+            assert_eq!(endpoints[0].default_host_port, 22000);
+            assert!(endpoints[0].required);
+            assert_eq!(endpoints[1].id, "tls");
+            assert_eq!(endpoints[1].container_port, port);
+            assert!(!endpoints[1].required);
+        }
+        assert_eq!(protocol_endpoints("rdp", None).unwrap().len(), 1);
     }
 }

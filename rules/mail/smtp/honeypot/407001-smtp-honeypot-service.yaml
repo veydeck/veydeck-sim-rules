@@ -1,7 +1,7 @@
 id: 407001
 defaultPort: 25
-name: "SMTP 诱捕服务"
-nameEn: "SMTP Decoy Service"
+name: "SMTP 蜜罐服务"
+nameEn: "SMTP Honeypot Service"
 cve: null
 category: "honeypot"
 vendor: "Generic"
@@ -14,7 +14,6 @@ tags:
   - "mail"
   - "honeypot"
   - "decoy"
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "仿真暴露在网络中的 SMTP 邮件网关，记录认证尝试、收件人探测和投递行为。"
 descriptionEn: "Simulates an exposed SMTP mail gateway and records authentication attempts, recipient probes, and delivery behavior."
 protocol: "smtp"

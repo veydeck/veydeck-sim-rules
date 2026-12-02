@@ -1,7 +1,7 @@
 id: 417001
 defaultPort: 110
-name: "POP3 诱捕邮箱"
-nameEn: "POP3 Decoy Mailbox"
+name: "POP3 蜜罐服务"
+nameEn: "POP3 Honeypot Service"
 cve: null
 category: "honeypot"
 vendor: "Generic"
@@ -14,7 +14,6 @@ tags:
   - "mail"
   - "honeypot"
   - "mailbox"
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "仿真 POP3 邮箱服务，提供静态邮件列表和邮件读取响应，用于验证邮件协议仿真与审计链路。"
 descriptionEn: "Simulates a POP3 mailbox service with static message listing and retrieval responses for protocol and audit validation."
 protocol: "pop3"

@@ -1,0 +1,24 @@
+id: 337001
+defaultPort: 27017
+name: "MongoDB 蜜罐服务"
+nameEn: "MongoDB Honeypot Service"
+cve: null
+category: "honeypot"
+vendor: "MongoDB"
+product: "MongoDB"
+severity: "info"
+references:
+  - "https://www.mongodb.com/docs/manual/reference/mongodb-wire-protocol/"
+tags: ["mongodb", "database", "honeypot", "discovery"]
+descriptionZh: "提供 MongoDB 握手、SCRAM-SHA-256 认证与有限合成查询，匿名开放构建信息，记录完整认证交互。"
+descriptionEn: "Provides MongoDB handshake, SCRAM-SHA-256 authentication, limited synthetic queries, anonymous build information, and complete authentication auditing."
+protocol: "mongodb"
+configYaml:
+  require_auth: true
+  auth_database: "admin"
+  credentials:
+    - username: "admin"
+      password: "admin"
+  server_version: "7.0.14-veydeck"
+  hostname: "mongodb-veydeck"
+  max_wire_version: 21

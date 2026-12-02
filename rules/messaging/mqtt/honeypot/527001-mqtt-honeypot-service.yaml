@@ -1,0 +1,20 @@
+id: 527001
+defaultPort: 1883
+name: "MQTT 蜜罐服务"
+nameEn: "MQTT Honeypot Service"
+cve: null
+category: "honeypot"
+vendor: "Veydeck"
+product: "MQTT Broker"
+severity: "info"
+references:
+  - "https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html"
+tags: ["mqtt", "messaging", "iot", "honeypot", "discovery"]
+descriptionZh: "提供可被服务探测识别的 MQTT 3.1.1/5 连接确认和心跳响应，支持匿名探测与配置账户认证，并记录提交的认证材料及判定结果。"
+descriptionEn: "Provides identifiable MQTT 3.1.1/5 connection acknowledgements and heartbeats with anonymous discovery, configured account authentication, and credential outcome auditing."
+protocol: "mqtt"
+configYaml:
+  allow_anonymous: true
+  credentials:
+    - username: "admin"
+      password: "admin"

@@ -1,7 +1,7 @@
 id: 427001
 defaultPort: 143
-name: "IMAP 诱捕邮箱"
-nameEn: "IMAP Decoy Mailbox"
+name: "IMAP 蜜罐服务"
+nameEn: "IMAP Honeypot Service"
 cve: null
 category: "honeypot"
 vendor: "Generic"
@@ -14,7 +14,6 @@ tags:
   - "mail"
   - "honeypot"
   - "mailbox"
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "仿真 IMAP 邮箱服务，提供 INBOX 选择、状态查询和静态邮件读取响应。"
 descriptionEn: "Simulates an IMAP mailbox service with INBOX selection, status queries, and static message retrieval responses."
 protocol: "imap"

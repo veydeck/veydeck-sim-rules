@@ -1,7 +1,7 @@
 id: 207001
 defaultPort: 22
-name: "SSH 弱口令"
-nameEn: "SSH Weak Password"
+name: "SSH 蜜罐服务"
+nameEn: "SSH Honeypot Service"
 cve: null
 category: "honeypot"
 vendor: "OpenSSH"
@@ -13,9 +13,8 @@ tags:
   - "ssh"
   - "honeypot"
   - "weak_password"
-ruleVersion: "0.1.0-alpha.1"
-descriptionZh: "模拟 SSH 服务的 Banner 响应与密码认证尝试审计，支持捕获暴力猜测行为。"
-descriptionEn: "Simulate SSH service banner response and audit authentication attempts, supporting capturing brute-force attacks."
+descriptionZh: "提供 SSH 加密密码认证、交互式认证与有限虚拟命令，记录认证尝试和协议交互。"
+descriptionEn: "Provides encrypted SSH password and keyboard-interactive authentication with limited virtual commands and interaction auditing."
 protocol: "ssh"
 configYaml:
   banner: "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.1"

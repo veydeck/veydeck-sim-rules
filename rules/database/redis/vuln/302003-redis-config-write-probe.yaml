@@ -14,7 +14,6 @@ tags:
   - "database"
   - "config-set"
   - "persistence-abuse"
-ruleVersion: "0.1.0-alpha.1"
 descriptionZh: "记录针对 Redis CONFIG SET、SAVE、BGSAVE 和敏感键写入的探测；使用引擎原生响应拒绝配置变更与持久化，不执行文件写入。"
 descriptionEn: "Records Redis CONFIG SET, SAVE, BGSAVE, and sensitive-key write probes; native engine responses reject configuration changes and persistence without writing files."
 protocol: "redis"

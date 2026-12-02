@@ -1,0 +1,19 @@
+id: 647001
+defaultPort: 5900
+name: "VNC 蜜罐服务"
+nameEn: "VNC Honeypot Service"
+cve: null
+category: "honeypot"
+vendor: "Veydeck"
+product: "VNC"
+severity: "info"
+references:
+  - "https://www.rfc-editor.org/rfc/rfc6143"
+tags: ["vnc", "rfb", "remote-access", "honeypot", "discovery"]
+descriptionZh: "提供标准 RFB 协商、VNC Auth 认证与静态虚拟画面，记录挑战响应和客户端输入。"
+descriptionEn: "Provides standard RFB negotiation, VNC Auth, and a static virtual framebuffer with challenge-response and client-input auditing."
+protocol: "vnc"
+configYaml:
+  protocol_version: "3.8"
+  security_types: ["vnc_auth"]
+  password: "vncpass"
